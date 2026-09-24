@@ -1,0 +1,2389 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>班级座位表</title>
+<style>
+  :root{
+    --girl-bg:#fff1f5; --girl-bd:#f4a8c0; --girl-tx:#8c2f4e;
+    --boy-bg:#eef4ff;  --boy-bd:#8fb3e8;  --boy-tx:#22477f;
+    --empty-bg:#fafafa; --empty-bd:#dcdcdc; --empty-tx:#b0b0b0;
+    --ink:#1f2328;
+    --cols:34px repeat(7,1fr);
+    --gap:10px;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; padding:32px 24px 48px;
+    font-family:"PingFang SC","Microsoft YaHei","Hiragino Sans GB",system-ui,sans-serif;
+    background:#f4f5f7; color:var(--ink);
+  }
+  .sheet{max-width:1080px;margin:0 auto;background:#fff;padding:32px 36px 36px;border-radius:14px;box-shadow:0 2px 16px rgba(0,0,0,.07);}
+  .header-row{position:relative;display:flex;align-items:center;justify-content:center;margin-bottom:4px;min-height:34px;}
+  .header-row h1{font-size:21px;margin:0;letter-spacing:1px;font-weight:600;text-align:center;}
+  .header-left{
+    position:absolute;left:0;top:0;z-index:20;display:flex;align-items:center;gap:6px;
+    max-width:calc(50% - 80px);
+  }
+  .class-switch{position:relative;flex-shrink:1;min-width:0;}
+  .active-class-tag{
+    display:inline-flex;align-items:center;gap:4px;max-width:160px;
+    padding:5px 8px 5px 12px;border-radius:14px;font-size:12px;font-weight:600;
+    background:#eef3fe;color:#2f6feb;border:1px solid #c8dafb;
+    cursor:pointer;font-family:inherit;line-height:1.2;
+  }
+  .active-class-tag:hover{background:#e4edfd;border-color:#b7cff8;}
+  .active-class-tag .class-tag-name{
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;
+  }
+  .active-class-tag .caret{
+    width:12px;height:12px;flex-shrink:0;stroke:currentColor;fill:none;
+    stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;
+    transition:transform .15s;
+  }
+  .class-switch.open .caret{transform:rotate(180deg);}
+  .class-menu{
+    display:none;position:absolute;left:0;top:calc(100% + 6px);
+    min-width:176px;max-width:240px;max-height:280px;overflow:auto;
+    background:#fff;border:1px solid #e4e7ec;border-radius:10px;
+    box-shadow:0 8px 24px rgba(0,0,0,.12);padding:4px;
+  }
+  .class-menu.show{display:block;}
+  .class-menu-item{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+    width:100%;text-align:left;border:none;background:transparent;
+    padding:8px 10px;border-radius:7px;font:inherit;font-size:13px;
+    color:#333;cursor:pointer;
+  }
+  .class-menu-item:hover{background:#f4f6f8;}
+  .class-menu-item.active{background:#eef3fe;color:#2f6feb;font-weight:600;}
+  .class-menu-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .class-menu-count{flex-shrink:0;font-size:11px;font-weight:400;color:#8a8f98;}
+  .class-menu-item.active .class-menu-count{color:#6b93e8;}
+  .icon-bar{position:absolute;right:0;top:0;display:flex;gap:2px;flex-shrink:0;align-items:center;}
+  .icon-bar .nav-sep{width:1px;height:18px;background:#e0e3e8;margin:0 4px;}
+  .icon-btn{
+    width:32px;height:32px;padding:0;border:none;background:transparent;
+    border-radius:6px;cursor:pointer;color:#b0b5be;
+    display:flex;align-items:center;justify-content:center;transition:.15s;
+  }
+  .icon-btn:hover{background:#f0f2f5;color:#6b7078;}
+  .icon-btn.active{color:#2f6feb;background:#eef3fe;}
+  .icon-btn.toggle-btn{
+    border:1px dashed #d0d5dd;border-radius:8px;color:#9aa0aa;
+  }
+  .icon-btn.toggle-btn:hover{border-color:#b0b5be;color:#6b7078;}
+  .icon-btn.toggle-btn.active{border-style:solid;border-color:#2f6feb;color:#2f6feb;background:#eef3fe;}
+  .icon-btn svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
+  .sub{text-align:center;font-size:12.5px;color:#8a8f98;margin-bottom:22px;}
+
+  .shift-bar{display:flex;justify-content:center;align-items:center;gap:6px;margin-top:4px;margin-bottom:6px;}
+  .shift-bar .shift-label{font-size:12px;color:#b0b5be;margin:0 4px;}
+  .view-mode-hint{text-align:center;font-size:12px;color:#8a8f98;margin:4px 0 0;}
+  .view-mode-hint strong{color:#2f6feb;font-weight:600;}
+
+  .podium-row{display:grid;grid-template-columns:var(--cols);gap:var(--gap);margin-bottom:20px;}
+  #seatStage.teacher-view .podium-row{margin-bottom:0;margin-top:20px;}
+  .podium{
+    grid-column:2 / -1;
+    height:56px;border-radius:10px;
+    background:linear-gradient(180deg,#3d4552,#2b323d);
+    color:#fff;display:flex;align-items:center;justify-content:center;
+    font-size:17px;letter-spacing:8px;font-weight:600;
+    box-shadow:inset 0 -3px 0 rgba(0,0,0,.18);
+  }
+
+  .grid{display:grid;grid-template-columns:var(--cols);gap:var(--gap);align-items:stretch;}
+  .rowlab{display:flex;align-items:center;justify-content:center;font-size:12px;color:#9aa0aa;writing-mode:vertical-rl;letter-spacing:2px;}
+
+  .seat{
+    min-height:82px;border-radius:9px;border:1.5px solid;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    text-align:center;padding:8px 6px;line-height:1.28;
+    cursor:grab;user-select:none;-webkit-user-select:none;
+    transition:box-shadow .12s ease, transform .12s ease, opacity .12s ease;
+  }
+  .seat:active{cursor:grabbing;}
+  .seat.dragging{opacity:.35;}
+  .seat.over{box-shadow:0 0 0 3px #2f6feb; transform:translateY(-2px);}
+  .cn{font-size:15.5px;font-weight:600;pointer-events:none;}
+  .en{font-size:11.5px;opacity:.82;margin-top:3px;letter-spacing:.2px;pointer-events:none;}
+
+  .girl{background:var(--girl-bg);border-color:var(--girl-bd);color:var(--girl-tx);}
+  .boy{background:var(--boy-bg);border-color:var(--boy-bd);color:var(--boy-tx);}
+  .empty{background:var(--empty-bg);border-color:var(--empty-bd);border-style:dashed;color:var(--empty-tx);font-size:12px;}
+
+  body.no-gender-colors .seat.girl,
+  body.no-gender-colors .seat.boy{
+    background:#fff;border-color:#d0d5dd;color:var(--ink);
+  }
+  body.no-gender-colors .legend .gender-dot{display:none;}
+
+  .legend{display:flex;gap:20px;justify-content:center;align-items:center;margin-top:16px;font-size:12.5px;color:#6b7078;flex-wrap:wrap;}
+  .dot{width:13px;height:13px;border-radius:4px;display:inline-block;vertical-align:-2px;margin-right:6px;border:1.5px solid;}
+  .actions{display:flex;gap:10px;justify-content:center;margin-top:18px;flex-wrap:wrap;}
+  button{
+    font:inherit;font-size:13px;padding:8px 20px;border-radius:7px;cursor:pointer;
+    border:1px solid #d0d5dd;background:#fff;color:#333;transition:.15s;
+  }
+  button:hover{background:#f0f2f5;}
+  button.primary{background:#2f6feb;border-color:#2f6feb;color:#fff;}
+  button.primary:hover{background:#2560d0;}
+  button.green{background:#1f8f4e;border-color:#1f8f4e;color:#fff;}
+  button.green:hover{background:#187540;}
+  button.danger{background:#fff;border-color:#e0b4b4;color:#c0392b;}
+  button.danger:hover{background:#fdf0f0;}
+  button.sm{font-size:12px;padding:5px 12px;}
+
+  .view{display:none;}
+  .view.active{display:block;}
+
+  /* 编辑页 */
+  .edit-toolbar{display:flex;gap:10px;align-items:center;margin-bottom:20px;flex-wrap:wrap;}
+  .edit-toolbar h2{font-size:16px;margin:0;font-weight:600;flex:1;}
+  .student-table{width:100%;border-collapse:collapse;font-size:13px;}
+  .student-table th,.student-table td{padding:8px 10px;border-bottom:1px solid #eee;text-align:left;}
+  .student-table th{font-weight:600;color:#6b7078;font-size:12px;background:#fafbfc;}
+  .student-table input,.student-table select{
+    font:inherit;font-size:13px;padding:5px 8px;border:1px solid #d0d5dd;border-radius:5px;width:100%;
+  }
+  .student-table .col-gender{width:80px;}
+  .student-table .col-action{width:60px;text-align:center;}
+  .edit-section{margin-bottom:28px;}
+  .edit-section-title{font-size:13px;font-weight:600;color:#6b7078;margin-bottom:8px;}
+
+  /* 班级管理 */
+  .class-panel{margin-bottom:18px;padding:14px 16px;background:#fafbfc;border:1px solid #e8eaed;border-radius:10px;}
+  .class-panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;flex-wrap:wrap;}
+  .class-panel-title{font-size:13px;font-weight:600;color:#6b7078;}
+  .class-panel-actions{display:flex;gap:6px;flex-wrap:wrap;}
+  .class-list{display:flex;flex-wrap:wrap;gap:8px;}
+  .class-chip{
+    display:inline-flex;align-items:center;gap:4px;padding:6px 10px 6px 12px;
+    border:1px solid #d0d5dd;border-radius:20px;background:#fff;
+    font-size:13px;color:#333;cursor:pointer;transition:.12s;max-width:100%;
+  }
+  .class-chip:hover{border-color:#aeb5bf;background:#f5f6f8;}
+  .class-chip.active{border-color:#2f6feb;background:#eef3fe;color:#2f6feb;font-weight:600;}
+  .class-chip-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:160px;}
+  .class-chip-tools{display:inline-flex;gap:2px;margin-left:2px;}
+  .class-chip-tools button{
+    width:22px;height:22px;padding:0;border:none;background:transparent;
+    border-radius:4px;cursor:pointer;color:#b0b5be;font-size:14px;line-height:1;
+  }
+  .class-chip-tools button:hover{background:rgba(0,0,0,.06);color:#6b7078;}
+  .class-chip.active .class-chip-tools button:hover{background:rgba(47,111,235,.12);color:#2f6feb;}
+  .snap-class-tag{
+    display:inline-block;margin-left:8px;padding:2px 8px;border-radius:10px;
+    font-size:11px;font-weight:600;background:#eef3fe;color:#2f6feb;vertical-align:1px;
+  }
+
+  .dialog-overlay{
+    position:fixed;inset:0;background:rgba(0,0,0,.35);
+    display:none;align-items:center;justify-content:center;z-index:1000;padding:20px;
+  }
+  .dialog-overlay.show{display:flex;}
+  .dialog{
+    background:#fff;border-radius:12px;padding:22px 24px 20px;
+    width:100%;max-width:360px;box-shadow:0 8px 32px rgba(0,0,0,.15);
+  }
+  .dialog h3{margin:0 0 14px;font-size:16px;font-weight:600;}
+  .dialog input{
+    width:100%;font:inherit;font-size:14px;padding:9px 11px;
+    border:1px solid #d0d5dd;border-radius:7px;margin-bottom:16px;
+  }
+  .dialog-actions{display:flex;gap:8px;justify-content:flex-end;}
+
+  /* 快照页 */
+  .snap-list{list-style:none;padding:0;margin:0;}
+  .snap-item{
+    display:flex;align-items:center;gap:12px;padding:14px 16px;
+    border:1px solid #e8eaed;border-radius:9px;margin-bottom:10px;
+    transition:.12s;
+  }
+  .snap-item:hover{border-color:#c8cdd4;background:#fafbfc;}
+  .snap-info{flex:1;min-width:0;}
+  .snap-label{font-size:14px;font-weight:600;margin-bottom:3px;}
+  .snap-meta{font-size:12px;color:#8a8f98;}
+  .snap-actions{display:flex;gap:6px;flex-shrink:0;}
+  .snap-empty{text-align:center;padding:48px 20px;color:#8a8f98;font-size:13px;}
+  .snap-preview{
+    display:grid;gap:3px;
+    width:140px;flex-shrink:0;
+  }
+
+  /* 布局设置 */
+  .layout-form{display:flex;gap:20px;align-items:flex-end;flex-wrap:wrap;margin-bottom:24px;}
+  .layout-field{display:flex;flex-direction:column;gap:5px;}
+  .layout-field label{font-size:12px;color:#6b7078;font-weight:600;}
+  .layout-field input{
+    font:inherit;font-size:14px;padding:7px 10px;border:1px solid #d0d5dd;
+    border-radius:6px;width:80px;
+  }
+  .layout-hint{font-size:12px;color:#8a8f98;margin-top:16px;line-height:1.6;}
+  .snap-cell{aspect-ratio:1;border-radius:3px;border:1px solid #e0e0e0;font-size:0;}
+  .snap-cell.girl{background:var(--girl-bg);border-color:var(--girl-bd);}
+  .snap-cell.boy{background:var(--boy-bg);border-color:var(--boy-bd);}
+  .snap-cell.empty{background:var(--empty-bg);border-style:dashed;}
+  body.no-gender-colors .snap-cell.girl,
+  body.no-gender-colors .snap-cell.boy{background:#fff;border-color:#d0d5dd;}
+
+  .toast{
+    position:fixed;bottom:28px;left:50%;transform:translateX(-50%) translateY(20px);
+    background:#1f2328;color:#fff;padding:10px 20px;border-radius:8px;
+    font-size:13px;opacity:0;transition:.25s;pointer-events:none;z-index:999;
+  }
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+  .page-footer{
+    text-align:center;margin:18px auto 0;max-width:1080px;
+    font-size:11px;color:#a0a5ad;line-height:1.6;
+  }
+
+  @media print{
+    body{background:#fff;padding:0;}
+    .sheet{box-shadow:none;border-radius:0;padding:0 0 12px;max-width:none;}
+    .actions,.legend .tip,.icon-bar,.header-left,.shift-bar,.sub,.page-footer,.view-mode-hint,.view:not(#view-main){display:none!important;}
+    #view-main{display:block!important;}
+    .seat{cursor:default;}
+  }
+</style>
+</head>
+<body>
+<div class="sheet">
+  <div class="header-row">
+    <div class="header-left">
+      <div class="class-switch" id="classSwitch">
+        <button type="button" class="active-class-tag" id="activeClassTag" onclick="toggleClassMenu(event)" title="切换班级">
+          <span class="class-tag-name" id="activeClassName">默认班级</span>
+          <svg class="caret" viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
+        <div class="class-menu" id="classMenu"></div>
+      </div>
+      <button class="icon-btn toggle-btn" id="btnGender" onclick="toggleGenderColors()" title="显示/隐藏性别颜色">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18"/><circle cx="8" cy="8" r="2.5" fill="currentColor" stroke="none" opacity=".5"/><circle cx="16" cy="16" r="2.5" fill="currentColor" stroke="none" opacity=".5"/></svg>
+      </button>
+      <button class="icon-btn toggle-btn" id="btnViewMode" onclick="toggleTeacherView()" title="切换教师/学生视角">
+        <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><polyline points="21 3 21 8 16 8"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/><polyline points="3 21 3 16 8 16"/></svg>
+      </button>
+    </div>
+    <h1>班级座位表</h1>
+    <div class="icon-bar">
+      <button class="icon-btn" id="btnHome" onclick="navigate('')" title="班级座位表">
+        <svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg>
+      </button>
+      <span class="nav-sep" aria-hidden="true"></span>
+      <button class="icon-btn" id="btnEdit" onclick="navigate('edit')" title="编辑学生信息">
+        <svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+      </button>
+      <button class="icon-btn" id="btnSnap" onclick="navigate('snapshots')" title="历史快照">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
+      </button>
+      <button class="icon-btn" id="btnLayout" onclick="navigate('layout')" title="教室布局">
+        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- 主视图 -->
+  <div class="view active" id="view-main">
+    <div class="sub" id="subtitle"></div>
+    <div id="seatStage">
+      <div class="podium-row" id="podiumRow"><div class="podium">讲&nbsp;&nbsp;台</div></div>
+      <div class="grid" id="grid"></div>
+    </div>
+    <p class="view-mode-hint" id="viewModeHint">当前：<strong>学生视角</strong>（面向讲台）</p>
+    <div class="legend" id="legend"></div>
+    <div class="shift-bar">
+      <button class="icon-btn" onclick="shiftColumns(-1)" title="全体左移一列">
+        <svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+      </button>
+      <span class="shift-label">座位滚动</span>
+      <button class="icon-btn" onclick="shiftColumns(1)" title="全体右移一列">
+        <svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+      </button>
+    </div>
+    <div class="actions">
+      <button class="primary" onclick="reroll()">重新随机排座</button>
+      <button onclick="promptSaveSnapshot()">保存快照</button>
+      <button class="green" onclick="exportXlsx()">保存为 Excel</button>
+      <button onclick="window.print()">打印 / 存为 PDF</button>
+    </div>
+  </div>
+
+  <!-- 编辑页 -->
+  <div class="view" id="view-edit">
+    <div class="edit-toolbar">
+      <h2>编辑学生信息</h2>
+      <button onclick="downloadStudentTemplate()">下载导入模板</button>
+      <button onclick="document.getElementById('importStudentFile').click()">导入 Excel</button>
+      <button onclick="exportStudentsXlsx()">导出 Excel</button>
+      <button onclick="addStudentRow()">添加学生</button>
+      <button class="primary" onclick="saveStudents()">保存</button>
+      <button onclick="navigate('', {discard:true})">不保存</button>
+    </div>
+    <input type="file" id="importStudentFile" accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" style="display:none" onchange="importStudentsXlsx(this)">
+    <p class="layout-hint" style="margin-top:0;margin-bottom:16px;">
+      可先下载 Excel 模板填写学生名单，再用「导入 Excel」批量载入。性别列请填「女」或「男」。点击班级切换名单，保存时会写入当前班级。若学生人数超过现有座位，系统会自动增加排数。
+    </p>
+    <div class="class-panel">
+      <div class="class-panel-head">
+        <span class="class-panel-title">班级</span>
+        <div class="class-panel-actions">
+          <button class="sm" onclick="promptRenameClass(activeClassId)">改名</button>
+          <button class="sm" onclick="promptCreateClass()">新建班级</button>
+          <button class="sm" onclick="promptSaveAsClass()">保存为班级</button>
+        </div>
+      </div>
+      <div class="class-list" id="classList"></div>
+    </div>
+    <div class="edit-section">
+      <table class="student-table">
+        <thead>
+          <tr><th>中文名</th><th>英文名</th><th class="col-gender">性别</th><th class="col-action"></th></tr>
+        </thead>
+        <tbody id="editBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- 布局设置页 -->
+  <div class="view" id="view-layout">
+    <div class="edit-toolbar">
+      <h2>教室布局</h2>
+      <button class="primary" onclick="applyLayoutSettings()">应用</button>
+      <button onclick="navigate('')">返回座位表</button>
+    </div>
+    <div class="layout-form">
+      <div class="layout-field">
+        <label for="inpRows">排数（行）</label>
+        <input type="number" id="inpRows" min="2" max="12" value="4">
+      </div>
+      <div class="layout-field">
+        <label for="inpCols">列数</label>
+        <input type="number" id="inpCols" min="3" max="14" value="7">
+      </div>
+    </div>
+    <p class="layout-hint">
+      应用后会按当前班级名单重新排入新布局；空位优先放在后排，学生尽量靠前坐。<br>
+      若学生人数大于座位总数，将无法应用，请先到「编辑学生信息」减少人数。<br>
+      当前班级 <span id="layoutStudentCount">0</span> 人 · 座位格 <span id="layoutSeatCount">28</span> 个<span id="layoutWarn" style="color:#c0392b"></span>
+    </p>
+  </div>
+
+  <!-- 快照页 -->
+  <div class="view" id="view-snapshots">
+    <div class="edit-toolbar">
+      <h2>历史快照</h2>
+      <button class="primary" onclick="promptSaveSnapshot()">保存当前快照</button>
+      <button onclick="exportBackup()">导出备份</button>
+      <button onclick="document.getElementById('importFile').click()">导入备份</button>
+      <button onclick="navigate('')">返回座位表</button>
+    </div>
+    <input type="file" id="importFile" accept=".json,application/json" style="display:none" onchange="importBackup(this)">
+    <p class="layout-hint" style="margin-top:0;margin-bottom:16px;">
+      快照保存在本浏览器的本地存储中，换浏览器或清除网站数据后会丢失。请定期点击「导出备份」保存到文件，在新浏览器中用「导入备份」恢复。
+    </p>
+    <ul class="snap-list" id="snapList"></ul>
+  </div>
+</div>
+
+<div class="page-footer">作者：CashewLab<br>数据本地浏览器保存，不会上传。</div>
+
+<div class="toast" id="toast"></div>
+
+<div class="dialog-overlay" id="renameDialog" onclick="if(event.target===this)closeRenameDialog()">
+  <div class="dialog">
+    <h3>修改班级名称</h3>
+    <input type="text" id="renameInput" maxlength="30" onkeydown="if(event.key==='Enter')confirmRenameClass();if(event.key==='Escape')closeRenameDialog();">
+    <div class="dialog-actions">
+      <button onclick="closeRenameDialog()">取消</button>
+      <button class="primary" onclick="confirmRenameClass()">确定</button>
+    </div>
+  </div>
+</div>
+
+<div class="dialog-overlay" id="nameDialog" onclick="if(event.target===this)closeNameDialog()">
+  <div class="dialog">
+    <h3 id="nameDialogTitle">班级名称</h3>
+    <input type="text" id="nameDialogInput" maxlength="30" onkeydown="if(event.key==='Enter')confirmNameDialog();if(event.key==='Escape')closeNameDialog();">
+    <div class="dialog-actions">
+      <button onclick="closeNameDialog()">取消</button>
+      <button class="primary" onclick="confirmNameDialog()">确定</button>
+    </div>
+  </div>
+</div>
+
+<div class="dialog-overlay" id="importConfirmDialog" onclick="if(event.target===this)closeImportConfirm()">
+  <div class="dialog">
+    <h3>确认导入</h3>
+    <p id="importConfirmText" style="margin:0 0 16px;font-size:14px;color:#444;line-height:1.5"></p>
+    <div class="dialog-actions">
+      <button onclick="closeImportConfirm()">取消</button>
+      <button class="primary" id="importConfirmOkBtn" onclick="confirmImportStudents()">导入</button>
+    </div>
+  </div>
+</div>
+
+<div class="dialog-overlay" id="leaveDialog" onclick="if(event.target===this)leaveCancel()">
+  <div class="dialog">
+    <h3>有未保存的修改</h3>
+    <p id="leaveDialogText" style="margin:0 0 16px;font-size:14px;color:#444;line-height:1.5"></p>
+    <div class="dialog-actions">
+      <button onclick="leaveCancel()">取消</button>
+      <button onclick="leaveDiscard()">不保存</button>
+      <button class="primary" id="leaveSaveBtn" onclick="leaveSave()">保存并离开</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const DEFAULT_GIRLS = [
+  ["陈","Scarlett"],["程","Elaine"],["金","Freesia"],["经","Cynthia"],
+  ["邵","Annie"],["成","Candy"],["方","Alita"],["李","Cindy"],
+  ["林","Susan"],["逯","Angela"],["沈","Anna"],["宋","Sherry"],
+  ["唐","Sofia"],["施","Angelina"]
+];
+const DEFAULT_BOYS = [
+  ["范","Simon"],["傅","Justin"],["胡","Henry"],["刘","Jolly"],
+  ["彭","Jeff"],["杨","Luke"],["张","Tony"],
+  ["章","Jason"],["钟","Jacky"]
+];
+const DEFAULT_ROWS = 4, DEFAULT_COLS = 7;
+const LS = {
+  students: 'seating_students',
+  state: 'seating_state',
+  snapshots: 'seating_snapshots',
+  genderColors: 'seating_gender_colors',
+  layout: 'seating_layout',
+  classes: 'seating_classes',
+  teacherView: 'seating_teacher_view'
+};
+
+let ROWS = DEFAULT_ROWS, COLS = DEFAULT_COLS;
+let GIRLS = [], BOYS = [];
+let classes = [];
+let activeClassId = null;
+let state = [];
+let showGenderColors = true;
+let teacherView = false;
+let dragIdx = null;
+
+function loadLayout(){
+  try{
+    const saved = JSON.parse(localStorage.getItem(LS.layout));
+    if(saved && saved.rows >= 2 && saved.cols >= 3){
+      ROWS = saved.rows;
+      COLS = saved.cols;
+    }
+  }catch(_){}
+  state = new Array(ROWS * COLS).fill(null);
+  applyLayoutCss();
+}
+
+function saveLayout(){
+  localStorage.setItem(LS.layout, JSON.stringify({ rows: ROWS, cols: COLS }));
+}
+
+function applyLayoutCss(){
+  const cols = '34px repeat(' + COLS + ', 1fr)';
+  document.documentElement.style.setProperty('--cols', cols);
+}
+
+function resizeState(newRows, newCols){
+  const oldRows = ROWS, oldCols = COLS;
+  const next = new Array(newRows * newCols).fill(null);
+  const minRows = Math.min(oldRows, newRows);
+  const minCols = Math.min(oldCols, newCols);
+  for(let r = 0; r < minRows; r++){
+    for(let c = 0; c < minCols; c++){
+      next[r * newCols + c] = state[r * oldCols + c];
+    }
+  }
+  ROWS = newRows;
+  COLS = newCols;
+  state = next;
+  saveLayout();
+  applyLayoutCss();
+}
+
+function shiftColumns(dir){
+  const visualDir = dir;
+  // 教师视角下画面左右对调，按钮方向按“看到的左右”理解
+  if(teacherView) dir = -dir;
+  const next = new Array(ROWS * COLS);
+  for(let r = 0; r < ROWS; r++){
+    for(let c = 0; c < COLS; c++){
+      const src = (c - dir + COLS) % COLS;
+      next[r * COLS + c] = state[r * COLS + src];
+    }
+  }
+  state = next;
+  render();
+  persistState();
+  toast(visualDir > 0 ? '已右移一列' : '已左移一列');
+}
+
+function loadStudents(){
+  loadClasses();
+}
+
+function getClassesData(){
+  try{
+    const saved = JSON.parse(localStorage.getItem(LS.classes));
+    if(saved && Array.isArray(saved.classes) && saved.classes.length){
+      return saved;
+    }
+  }catch(_){}
+  return null;
+}
+
+function saveClassesData(){
+  localStorage.setItem(LS.classes, JSON.stringify({
+    activeClassId: activeClassId,
+    classes: classes
+  }));
+  localStorage.setItem(LS.students, JSON.stringify({ girls: GIRLS, boys: BOYS }));
+}
+
+function cloneStudentList(list){
+  return list.map(s => s.slice());
+}
+
+function cloneState(src){
+  return (src || []).map(cell => cell ? { type: cell.type, s: cell.s.slice() } : null);
+}
+
+function applyClassToGlobals(cls){
+  GIRLS = cloneStudentList(cls.girls);
+  BOYS = cloneStudentList(cls.boys);
+}
+
+function getActiveClass(){
+  return classes.find(c => c.id === activeClassId) || null;
+}
+
+function loadClasses(){
+  let data = getClassesData();
+  if(!data){
+    try{
+      const legacy = JSON.parse(localStorage.getItem(LS.students));
+      const girls = legacy && legacy.girls ? legacy.girls : DEFAULT_GIRLS.map(s => s.slice());
+      const boys = legacy && legacy.boys ? legacy.boys : DEFAULT_BOYS.map(s => s.slice());
+      const defaultClass = {
+        id: 'class_' + Date.now(),
+        name: '默认班级',
+        girls: cloneStudentList(girls),
+        boys: cloneStudentList(boys),
+        updatedAt: new Date().toISOString()
+      };
+      data = { activeClassId: defaultClass.id, classes: [defaultClass] };
+      localStorage.setItem(LS.classes, JSON.stringify(data));
+    }catch(_){
+      const defaultClass = {
+        id: 'class_' + Date.now(),
+        name: '默认班级',
+        girls: DEFAULT_GIRLS.map(s => s.slice()),
+        boys: DEFAULT_BOYS.map(s => s.slice()),
+        updatedAt: new Date().toISOString()
+      };
+      data = { activeClassId: defaultClass.id, classes: [defaultClass] };
+      localStorage.setItem(LS.classes, JSON.stringify(data));
+    }
+  }
+  classes = data.classes;
+  activeClassId = data.activeClassId;
+  if(!classes.some(c => c.id === activeClassId)){
+    activeClassId = classes[0].id;
+  }
+  applyClassToGlobals(getActiveClass());
+  updateActiveClassTag();
+}
+
+function saveStudentsData(){
+  const active = getActiveClass();
+  if(active){
+    active.girls = cloneStudentList(GIRLS);
+    active.boys = cloneStudentList(BOYS);
+    active.updatedAt = new Date().toISOString();
+  }
+  saveClassesData();
+}
+
+function syncActiveClassFromForm(){
+  if(!document.getElementById('view-edit').classList.contains('active')){
+    return { girls: GIRLS, boys: BOYS };
+  }
+  const parsed = readStudentsFromEditForm();
+  const active = getActiveClass();
+  if(!active) return parsed;
+  active.girls = cloneStudentList(parsed.girls);
+  active.boys = cloneStudentList(parsed.boys);
+  active.updatedAt = new Date().toISOString();
+  applyClassToGlobals(active);
+  saveClassesData();
+  return parsed;
+}
+
+function switchClass(classId){
+  closeClassMenu();
+  if(classId === activeClassId) return;
+  syncActiveClassFromForm();
+  const prev = getActiveClass();
+  if(prev) prev.seating = cloneState(state);
+  activeClassId = classId;
+  const cls = getActiveClass();
+  if(!cls) return;
+  applyClassToGlobals(cls);
+  saveClassesData();
+  loadStudentsToEditForm(GIRLS, BOYS);
+  renderClassList();
+  updateActiveClassTag();
+  applySeatingForActiveClass();
+  if(document.getElementById('view-layout').classList.contains('active')) renderLayoutPage();
+}
+
+function promptCreateClass(){
+  syncActiveClassFromForm();
+  openNameDialog('新建班级', '新班级', name => {
+    const trimmed = name.trim();
+    if(!trimmed){
+      toast('班级名称不能为空');
+      return false;
+    }
+    const cls = {
+      id: 'class_' + Date.now(),
+      name: trimmed,
+      girls: [],
+      boys: [],
+      updatedAt: new Date().toISOString()
+    };
+    classes.push(cls);
+    activeClassId = cls.id;
+    applyClassToGlobals(cls);
+    saveClassesData();
+    loadStudentsToEditForm([], []);
+    renderClassList();
+    updateActiveClassTag();
+    toast('已创建班级「' + trimmed + '」');
+    return true;
+  });
+}
+
+function promptSaveAsClass(){
+  const parsed = readStudentsFromEditForm();
+  const total = parsed.girls.length + parsed.boys.length;
+  if(!total){
+    toast('当前名单为空，无法保存为班级');
+    return;
+  }
+  const defaultName = getActiveClass() ? getActiveClass().name : '新班级';
+  openNameDialog('保存为班级', defaultName, name => {
+    const trimmed = name.trim();
+    if(!trimmed){
+      toast('班级名称不能为空');
+      return false;
+    }
+    const existing = classes.find(c => c.name === trimmed);
+    if(existing && !confirm('已存在同名班级「' + trimmed + '」，是否覆盖？')) return false;
+    if(existing){
+      existing.girls = cloneStudentList(parsed.girls);
+      existing.boys = cloneStudentList(parsed.boys);
+      existing.updatedAt = new Date().toISOString();
+      activeClassId = existing.id;
+    }else{
+      const cls = {
+        id: 'class_' + Date.now(),
+        name: trimmed,
+        girls: cloneStudentList(parsed.girls),
+        boys: cloneStudentList(parsed.boys),
+        updatedAt: new Date().toISOString()
+      };
+      classes.push(cls);
+      activeClassId = cls.id;
+    }
+    applyClassToGlobals(getActiveClass());
+    saveClassesData();
+    renderClassList();
+    updateActiveClassTag();
+    toast('已保存为班级「' + trimmed + '」');
+    return true;
+  });
+}
+
+let renameTargetId = null;
+let nameDialogCallback = null;
+
+function openRenameDialog(classId){
+  const cls = classes.find(c => c.id === classId);
+  if(!cls) return;
+  renameTargetId = classId;
+  document.getElementById('renameInput').value = cls.name;
+  document.getElementById('renameDialog').classList.add('show');
+  const input = document.getElementById('renameInput');
+  setTimeout(() => { input.focus(); input.select(); }, 50);
+}
+
+function closeRenameDialog(){
+  renameTargetId = null;
+  document.getElementById('renameDialog').classList.remove('show');
+}
+
+function confirmRenameClass(){
+  if(!renameTargetId) return;
+  const trimmed = document.getElementById('renameInput').value.trim();
+  if(!trimmed){
+    toast('班级名称不能为空');
+    return;
+  }
+  if(classes.some(c => c.id !== renameTargetId && c.name === trimmed)){
+    toast('已有同名班级');
+    return;
+  }
+  const cls = classes.find(c => c.id === renameTargetId);
+  if(!cls) return;
+  cls.name = trimmed;
+  cls.updatedAt = new Date().toISOString();
+  saveClassesData();
+  closeRenameDialog();
+  renderClassList();
+  updateActiveClassTag();
+  toast('班级已改名');
+}
+
+function openNameDialog(title, defaultValue, callback){
+  nameDialogCallback = callback;
+  document.getElementById('nameDialogTitle').textContent = title;
+  document.getElementById('nameDialogInput').value = defaultValue || '';
+  document.getElementById('nameDialog').classList.add('show');
+  const input = document.getElementById('nameDialogInput');
+  setTimeout(() => { input.focus(); input.select(); }, 50);
+}
+
+function closeNameDialog(){
+  nameDialogCallback = null;
+  document.getElementById('nameDialog').classList.remove('show');
+}
+
+function confirmNameDialog(){
+  if(!nameDialogCallback) return;
+  const ok = nameDialogCallback(document.getElementById('nameDialogInput').value);
+  if(ok !== false) closeNameDialog();
+}
+
+function promptRenameClass(classId, e){
+  if(e){
+    e.stopPropagation();
+    e.preventDefault();
+  }
+  if(!classId) classId = activeClassId;
+  if(!classId){
+    toast('请先选择班级');
+    return;
+  }
+  openRenameDialog(classId);
+}
+
+function deleteClass(classId, e){
+  if(e) e.stopPropagation();
+  if(classes.length <= 1){
+    toast('至少保留一个班级');
+    return;
+  }
+  const cls = classes.find(c => c.id === classId);
+  if(!cls) return;
+  if(!confirm('确定删除班级「' + cls.name + '」？该班级的名单将永久丢失。')) return;
+  classes = classes.filter(c => c.id !== classId);
+  if(activeClassId === classId){
+    activeClassId = classes[0].id;
+    applyClassToGlobals(getActiveClass());
+    loadStudentsToEditForm(GIRLS, BOYS);
+  }
+  saveClassesData();
+  renderClassList();
+  updateActiveClassTag();
+  toast('班级已删除');
+}
+
+function renderClassList(){
+  const el = document.getElementById('classList');
+  if(!el) return;
+  if(!classes.length){
+    el.innerHTML = '<span class="layout-hint" style="margin:0">暂无班级，请新建或保存为班级</span>';
+    return;
+  }
+  el.innerHTML = '';
+  classes.forEach(cls => {
+    const chip = document.createElement('div');
+    chip.className = 'class-chip' + (cls.id === activeClassId ? ' active' : '');
+    chip.onclick = () => switchClass(cls.id);
+    const name = document.createElement('span');
+    name.className = 'class-chip-name';
+    name.textContent = cls.name;
+    name.title = cls.name + '（' + (cls.girls.length + cls.boys.length) + ' 人）· 双击改名';
+    name.ondblclick = ev => { ev.stopPropagation(); openRenameDialog(cls.id); };
+    const tools = document.createElement('span');
+    tools.className = 'class-chip-tools';
+    const btnRename = document.createElement('button');
+    btnRename.title = '改名';
+    btnRename.textContent = '✎';
+    btnRename.onmousedown = ev => ev.stopPropagation();
+    btnRename.onclick = ev => promptRenameClass(cls.id, ev);
+    const btnDel = document.createElement('button');
+    btnDel.title = '删除';
+    btnDel.textContent = '×';
+    btnDel.onmousedown = ev => ev.stopPropagation();
+    btnDel.onclick = ev => deleteClass(cls.id, ev);
+    tools.appendChild(btnRename);
+    tools.appendChild(btnDel);
+    chip.appendChild(name);
+    chip.appendChild(tools);
+    el.appendChild(chip);
+  });
+}
+
+function getActiveClassName(){
+  const active = getActiveClass();
+  return active ? active.name : '默认班级';
+}
+
+function updateActiveClassTag(){
+  const el = document.getElementById('activeClassName');
+  const tag = document.getElementById('activeClassTag');
+  if(!el || !tag) return;
+  const name = getActiveClassName();
+  el.textContent = name;
+  tag.title = '当前班级：' + name + '，点击切换';
+}
+
+function toggleClassMenu(e){
+  if(e) e.stopPropagation();
+  const menu = document.getElementById('classMenu');
+  const wrap = document.getElementById('classSwitch');
+  if(!menu || !wrap) return;
+  if(menu.classList.contains('show')){
+    closeClassMenu();
+    return;
+  }
+  renderClassMenu();
+  menu.classList.add('show');
+  wrap.classList.add('open');
+}
+
+function closeClassMenu(){
+  const menu = document.getElementById('classMenu');
+  const wrap = document.getElementById('classSwitch');
+  if(menu) menu.classList.remove('show');
+  if(wrap) wrap.classList.remove('open');
+}
+
+function renderClassMenu(){
+  const menu = document.getElementById('classMenu');
+  if(!menu) return;
+  menu.innerHTML = '';
+  classes.forEach(cls => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'class-menu-item' + (cls.id === activeClassId ? ' active' : '');
+    const name = document.createElement('span');
+    name.className = 'class-menu-name';
+    name.textContent = cls.name;
+    const count = document.createElement('span');
+    count.className = 'class-menu-count';
+    count.textContent = (cls.girls.length + cls.boys.length) + '人';
+    btn.appendChild(name);
+    btn.appendChild(count);
+    btn.onclick = ev => {
+      ev.stopPropagation();
+      switchClass(cls.id);
+    };
+    menu.appendChild(btn);
+  });
+}
+
+function applySeatingForActiveClass(){
+  const cls = getActiveClass();
+  const people = GIRLS.length + BOYS.length;
+  const expected = ROWS * COLS;
+  if(cls && Array.isArray(cls.seating) && cls.seating.length === expected && people <= expected){
+    state = cloneState(cls.seating);
+    syncSeatingToRoster();
+    render();
+    persistState();
+    return;
+  }
+  if(people) ensureLayoutForStudents(people);
+  if(!people){
+    state = new Array(ROWS * COLS).fill(null);
+  }else if(!placeStudentsInLayout(currentStudentList())){
+    return;
+  }
+  render();
+  persistState();
+}
+
+document.addEventListener('click', closeClassMenu);
+document.addEventListener('keydown', e => { if(e.key === 'Escape') closeClassMenu(); });
+
+function syncClassRosterFromState(){
+  const girls = [], boys = [];
+  const seen = new Set();
+  state.forEach(cell => {
+    if(!cell) return;
+    const key = cell.type + '\0' + cell.s[0];
+    if(seen.has(key)) return;
+    seen.add(key);
+    (cell.type === 'girl' ? girls : boys).push(cell.s.slice());
+  });
+  const active = getActiveClass();
+  if(!active) return;
+  active.girls = girls;
+  active.boys = boys;
+  active.updatedAt = new Date().toISOString();
+  applyClassToGlobals(active);
+  saveClassesData();
+}
+
+function activateClassFromSnapshot(meta){
+  if(!meta) return;
+  let cls = null;
+  if(meta.classId) cls = classes.find(c => c.id === meta.classId);
+  if(!cls && meta.className) cls = classes.find(c => c.name === meta.className);
+  if(!cls && meta.className){
+    cls = {
+      id: 'class_' + Date.now(),
+      name: meta.className,
+      girls: [],
+      boys: [],
+      updatedAt: new Date().toISOString()
+    };
+    classes.push(cls);
+  }
+  if(!cls) return;
+  activeClassId = cls.id;
+  applyClassToGlobals(cls);
+  saveClassesData();
+  updateActiveClassTag();
+}
+
+function loadState(){
+  try{
+    const saved = JSON.parse(localStorage.getItem(LS.state));
+    if(saved && saved.length === ROWS * COLS) return saved;
+  }catch(_){}
+  return null;
+}
+
+function persistState(){
+  localStorage.setItem(LS.state, JSON.stringify(state));
+  const active = getActiveClass();
+  if(!active) return;
+  active.seating = cloneState(state);
+  saveClassesData();
+}
+
+function loadGenderColors(){
+  const v = localStorage.getItem(LS.genderColors);
+  showGenderColors = v !== 'false';
+  applyGenderColors();
+}
+
+function loadTeacherView(){
+  teacherView = localStorage.getItem(LS.teacherView) === 'true';
+  applyTeacherViewChrome();
+}
+
+function applyTeacherViewChrome(){
+  const stage = document.getElementById('seatStage');
+  const podium = document.getElementById('podiumRow');
+  const grid = document.getElementById('grid');
+  const hint = document.getElementById('viewModeHint');
+  const btn = document.getElementById('btnViewMode');
+  if(!stage || !podium || !grid) return;
+  stage.classList.toggle('teacher-view', teacherView);
+  if(teacherView){
+    stage.appendChild(grid);
+    stage.appendChild(podium);
+  }else{
+    stage.appendChild(podium);
+    stage.appendChild(grid);
+  }
+  if(hint){
+    hint.innerHTML = teacherView
+      ? '当前：<strong>教师视角</strong>（站在讲台看向教室 · 仅显示，不影响快照）'
+      : '当前：<strong>学生视角</strong>（面向讲台）';
+  }
+  if(btn){
+    btn.classList.toggle('active', teacherView);
+    btn.title = teacherView ? '当前教师视角，点击切回学生视角' : '当前学生视角，点击切换教师视角';
+  }
+}
+
+function toggleTeacherView(){
+  teacherView = !teacherView;
+  localStorage.setItem(LS.teacherView, teacherView);
+  applyTeacherViewChrome();
+  render();
+  toast(teacherView ? '已切换到教师视角' : '已切换到学生视角');
+}
+
+function applyGenderColors(){
+  document.body.classList.toggle('no-gender-colors', !showGenderColors);
+  document.getElementById('btnGender').classList.toggle('active', !showGenderColors);
+}
+
+function toggleGenderColors(){
+  showGenderColors = !showGenderColors;
+  localStorage.setItem(LS.genderColors, showGenderColors);
+  applyGenderColors();
+}
+
+function toast(msg){
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove('show'), 2200);
+}
+
+function getCurrentPage(){
+  return (location.hash || '').replace(/^#/, '') || 'main';
+}
+
+function isEditDirty(){
+  if(getCurrentPage() !== 'edit') return false;
+  if(!document.getElementById('editBody')) return false;
+  try{
+    const parsed = readStudentsFromEditForm();
+    return rosterSignature(GIRLS, BOYS) !== rosterSignature(parsed.girls, parsed.boys);
+  }catch(_){ return false; }
+}
+
+function isLayoutDirty(){
+  if(getCurrentPage() !== 'layout') return false;
+  const rowsEl = document.getElementById('inpRows');
+  const colsEl = document.getElementById('inpCols');
+  if(!rowsEl || !colsEl) return false;
+  const r = Math.max(2, Math.min(12, +rowsEl.value || ROWS));
+  const c = Math.max(3, Math.min(14, +colsEl.value || COLS));
+  return r !== ROWS || c !== COLS;
+}
+
+let pendingNavigate = null;
+
+function openLeaveDialog(text, kind){
+  const dlg = document.getElementById('leaveDialog');
+  document.getElementById('leaveDialogText').textContent = text;
+  dlg.dataset.kind = kind;
+  document.getElementById('leaveSaveBtn').textContent = kind === 'layout' ? '应用并离开' : '保存并离开';
+  dlg.classList.add('show');
+}
+
+function leaveCancel(){
+  pendingNavigate = null;
+  document.getElementById('leaveDialog').classList.remove('show');
+}
+
+function leaveDiscard(){
+  const target = pendingNavigate;
+  pendingNavigate = null;
+  document.getElementById('leaveDialog').classList.remove('show');
+  doNavigate(target);
+}
+
+function leaveSave(){
+  const target = pendingNavigate;
+  const kind = document.getElementById('leaveDialog').dataset.kind;
+  pendingNavigate = null;
+  document.getElementById('leaveDialog').classList.remove('show');
+  if(kind === 'edit'){
+    if(saveStudents({ next: target }) === false) return;
+    return;
+  }
+  if(kind === 'layout'){
+    if(applyLayoutSettings({ next: target }) === false) return;
+    return;
+  }
+  doNavigate(target);
+}
+
+function doNavigate(page){
+  const hash = page ? '#' + page : '';
+  if((location.hash || '') === hash) route();
+  else location.hash = hash;
+}
+
+function navigate(page, opts){
+  opts = opts || {};
+  const target = page || '';
+  const dest = target || 'main';
+  const cur = getCurrentPage();
+  if(cur === dest && !opts.force) return;
+
+  if(!opts.force && !opts.discard){
+    if(isEditDirty()){
+      pendingNavigate = target;
+      openLeaveDialog('学生信息有未保存的修改，离开前是否保存？', 'edit');
+      return;
+    }
+    if(isLayoutDirty()){
+      pendingNavigate = target;
+      openLeaveDialog('教室布局有未应用的修改，离开前是否应用？', 'layout');
+      return;
+    }
+  }
+  doNavigate(target);
+}
+
+function route(){
+  const page = (location.hash || '').replace(/^#/, '') || 'main';
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  const view = document.getElementById('view-' + (page === '' ? 'main' : page));
+  if(view) view.classList.add('active');
+  const home = document.getElementById('btnHome');
+  if(home) home.classList.toggle('active', page === 'main');
+  document.getElementById('btnEdit').classList.toggle('active', page === 'edit');
+  document.getElementById('btnSnap').classList.toggle('active', page === 'snapshots');
+  document.getElementById('btnLayout').classList.toggle('active', page === 'layout');
+  if(page === 'edit') renderEditPage();
+  if(page === 'snapshots') renderSnapList();
+  if(page === 'layout') renderLayoutPage();
+}
+
+window.addEventListener('hashchange', route);
+
+function countStats(){
+  let g = 0, b = 0, empty = 0;
+  state.forEach(cell => {
+    if(!cell) empty++;
+    else if(cell.type === 'girl') g++;
+    else b++;
+  });
+  return { g, b, empty, total: g + b };
+}
+
+function updateLegend(){
+  const { g, b, empty, total } = countStats();
+  document.getElementById('subtitle').textContent =
+    '共 ' + total + ' 人 · 女生 ' + GIRLS.length + ' / 男生 ' + BOYS.length + ' · ' + ROWS + ' 排 × ' + COLS + ' 列 · 可拖拽调整';
+  document.getElementById('legend').innerHTML =
+    '<span><i class="dot gender-dot" style="background:var(--girl-bg);border-color:var(--girl-bd)"></i>女生 ' + g + '</span>' +
+    '<span><i class="dot gender-dot" style="background:var(--boy-bg);border-color:var(--boy-bd)"></i>男生 ' + b + '</span>' +
+    '<span><i class="dot" style="background:var(--empty-bg);border-color:var(--empty-bd)"></i>空位 ' + empty + '</span>' +
+    '<span class="tip">用鼠标把任意两个格子对拖即可交换</span>';
+}
+
+function shuffle(a){
+  for(let i = a.length - 1; i > 0; i--){
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function placeStudentsInLayout(studentList){
+  const total = ROWS * COLS;
+  const students = shuffle(studentList.slice());
+  if(students.length > total){
+    toast('学生人数（' + students.length + '）超过座位总数（' + total + '），请先减少学生或扩大布局');
+    return false;
+  }
+
+  // 空位优先放后排：从最后一排往前占满空位，同排内列随机
+  const spare = total - students.length;
+  const empties = new Set();
+  if(spare > 0){
+    const candidates = [];
+    for(let r = ROWS - 1; r >= 0; r--){
+      shuffle([...Array(COLS).keys()]).forEach(c => candidates.push(r * COLS + c));
+    }
+    for(let i = 0; i < spare; i++) empties.add(candidates[i]);
+  }
+
+  const slots = [];
+  for(let i = 0; i < total; i++){
+    if(!empties.has(i)) slots.push(i);
+  }
+
+  state = new Array(total).fill(null);
+  slots.forEach((idx, k) => {
+    if(students[k]) state[idx] = students[k];
+  });
+  return true;
+}
+
+function currentStudentList(){
+  return [
+    ...GIRLS.map(s => ({ type: 'girl', s: s.slice() })),
+    ...BOYS.map(s => ({ type: 'boy', s: s.slice() }))
+  ];
+}
+
+function reroll(){
+  if(!placeStudentsInLayout(currentStudentList())) return;
+  render();
+  persistState();
+}
+
+function render(){
+  const grid = document.getElementById('grid');
+  grid.innerHTML = '';
+  for(let dr = 0; dr < ROWS; dr++){
+    const r = teacherView ? (ROWS - 1 - dr) : dr;
+    const lab = document.createElement('div');
+    lab.className = 'rowlab';
+    lab.textContent = '第' + (r + 1) + '排';
+    grid.appendChild(lab);
+    for(let dc = 0; dc < COLS; dc++){
+      const c = teacherView ? (COLS - 1 - dc) : dc;
+      const i = r * COLS + c, cell = state[i];
+      const d = document.createElement('div');
+      d.dataset.idx = i;
+      d.draggable = true;
+      if(!cell){
+        d.className = 'seat empty';
+        d.innerHTML = '<div class="cn">空位</div>';
+      }else{
+        d.className = 'seat ' + cell.type;
+        d.innerHTML = '<div class="cn">' + cell.s[0] + '</div><div class="en">' + cell.s[1] + '</div>';
+      }
+      grid.appendChild(d);
+    }
+  }
+  applyTeacherViewChrome();
+  updateLegend();
+  updateActiveClassTag();
+}
+
+const grid = document.getElementById('grid');
+grid.addEventListener('dragstart', e => {
+  const el = e.target.closest('.seat');
+  if(!el) return;
+  dragIdx = +el.dataset.idx;
+  el.classList.add('dragging');
+  e.dataTransfer.effectAllowed = 'move';
+  try{ e.dataTransfer.setData('text/plain', String(dragIdx)); }catch(_){}
+});
+grid.addEventListener('dragover', e => {
+  const el = e.target.closest('.seat');
+  if(!el || dragIdx === null) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'move';
+  document.querySelectorAll('.seat.over').forEach(x => x.classList.remove('over'));
+  if(+el.dataset.idx !== dragIdx) el.classList.add('over');
+});
+grid.addEventListener('dragleave', e => {
+  const el = e.target.closest('.seat');
+  if(el) el.classList.remove('over');
+});
+grid.addEventListener('drop', e => {
+  const el = e.target.closest('.seat');
+  if(!el || dragIdx === null) return;
+  e.preventDefault();
+  const to = +el.dataset.idx;
+  if(to !== dragIdx){
+    const t = state[dragIdx]; state[dragIdx] = state[to]; state[to] = t;
+    render();
+    persistState();
+  }
+  dragIdx = null;
+});
+grid.addEventListener('dragend', () => { dragIdx = null; clearDragStyles(); });
+document.addEventListener('dragend', clearDragStyles);
+document.addEventListener('drop', e => { e.preventDefault(); clearDragStyles(); });
+document.addEventListener('dragover', e => { if(dragIdx !== null) e.preventDefault(); });
+
+function clearDragStyles(){
+  document.querySelectorAll('.seat.over').forEach(x => x.classList.remove('over'));
+  document.querySelectorAll('.seat.dragging').forEach(x => x.classList.remove('dragging'));
+}
+
+/* ---------- 编辑页 ---------- */
+function renderEditPage(){
+  renderClassList();
+  loadStudentsToEditForm(GIRLS, BOYS);
+}
+
+function makeEditRow(cn, en, gender, idx){
+  const tr = document.createElement('tr');
+  tr.innerHTML =
+    '<td><input class="inp-cn" value="' + escAttr(cn) + '"></td>' +
+    '<td><input class="inp-en" value="' + escAttr(en) + '"></td>' +
+    '<td class="col-gender"><select class="inp-gender"><option value="girl"' + (gender === 'girl' ? ' selected' : '') + '>女</option><option value="boy"' + (gender === 'boy' ? ' selected' : '') + '>男</option></select></td>' +
+    '<td class="col-action"><button class="sm danger" onclick="this.closest(\'tr\').remove()">删</button></td>';
+  return tr;
+}
+
+function escAttr(s){ return String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;'); }
+
+function studentCapacity(rows, cols){
+  return rows * cols;
+}
+
+function requiredRowsForStudents(count, cols){
+  return Math.max(2, Math.ceil(count / Math.max(1, cols)));
+}
+
+function ensureLayoutForStudents(count){
+  const minRows = requiredRowsForStudents(count, COLS);
+  if(minRows <= ROWS) return false;
+  if(minRows > 12){
+    toast('学生过多，最多支持 ' + studentCapacity(12, COLS) + ' 人（12 排）');
+    return false;
+  }
+  resizeState(minRows, COLS);
+  toast('已自动增至 ' + ROWS + ' 排以容纳 ' + count + ' 名学生');
+  return true;
+}
+
+function rosterSignature(girls, boys){
+  return JSON.stringify({
+    g: girls.map(s => s[0] + '\t' + s[1]).sort(),
+    b: boys.map(s => s[0] + '\t' + s[1]).sort()
+  });
+}
+
+/** 按最新名单增量更新座位：删除离班、更新信息、新成员填入靠前空位 */
+function syncSeatingToRoster(){
+  const roster = new Map();
+  GIRLS.forEach(s => roster.set(s[0], { type: 'girl', s: s.slice() }));
+  BOYS.forEach(s => {
+    if(!roster.has(s[0])) roster.set(s[0], { type: 'boy', s: s.slice() });
+  });
+
+  const seated = new Set();
+  for(let i = 0; i < state.length; i++){
+    const cell = state[i];
+    if(!cell) continue;
+    const cn = cell.s[0];
+    if(!roster.has(cn)){
+      state[i] = null;
+    }else{
+      const info = roster.get(cn);
+      state[i] = { type: info.type, s: info.s.slice() };
+      seated.add(cn);
+    }
+  }
+
+  const toAdd = [];
+  roster.forEach((info, cn) => {
+    if(!seated.has(cn)) toAdd.push(info);
+  });
+  if(!toAdd.length) return;
+
+  const empties = [];
+  for(let i = 0; i < state.length; i++){
+    if(!state[i]) empties.push(i);
+  }
+  toAdd.forEach((info, k) => {
+    if(k < empties.length) state[empties[k]] = info;
+  });
+}
+
+function countStudentsInForm(){
+  const { girls, boys } = readStudentsFromEditForm();
+  return girls.length + boys.length;
+}
+
+function addStudentRow(){
+  document.getElementById('editBody').appendChild(makeEditRow('', '', 'girl', -1));
+  const count = countStudentsInForm();
+  if(count > studentCapacity(ROWS, COLS)){
+    ensureLayoutForStudents(count);
+  }
+}
+
+function saveStudents(opts){
+  opts = opts || {};
+  const parsed = readStudentsFromEditForm();
+  if(!parsed) return false;
+  const total = parsed.girls.length + parsed.boys.length;
+  if(!total){
+    toast('请至少添加一名学生');
+    return false;
+  }
+
+  const unchanged = rosterSignature(GIRLS, BOYS) === rosterSignature(parsed.girls, parsed.boys);
+  GIRLS = parsed.girls;
+  BOYS = parsed.boys;
+  saveStudentsData();
+
+  if(unchanged){
+    toast('已保存「' + (getActiveClassName() || '当前班级') + '」（座位未变）');
+    if(opts.next !== undefined) doNavigate(opts.next);
+    else if(!opts.stay) doNavigate('');
+    return true;
+  }
+
+  ensureLayoutForStudents(total);
+  syncSeatingToRoster();
+  // 若仍有人未坐下（极端情况），再尝试扩行一次
+  const seatedCount = state.filter(Boolean).length;
+  if(seatedCount < total){
+    ensureLayoutForStudents(total);
+    syncSeatingToRoster();
+  }
+  render();
+  persistState();
+  toast('已保存「' + (getActiveClassName() || '当前班级') + '」');
+  if(opts.next !== undefined) doNavigate(opts.next);
+  else if(!opts.stay) doNavigate('');
+  return true;
+}
+
+function readStudentsFromEditForm(){
+  const rows = document.querySelectorAll('#editBody tr');
+  const girls = [], boys = [];
+  rows.forEach(tr => {
+    const cn = tr.querySelector('.inp-cn').value.trim();
+    const en = tr.querySelector('.inp-en').value.trim();
+    const gender = tr.querySelector('.inp-gender').value;
+    if(!cn) return;
+    (gender === 'girl' ? girls : boys).push([cn, en || cn]);
+  });
+  return { girls, boys };
+}
+
+function loadStudentsToEditForm(girls, boys){
+  const body = document.getElementById('editBody');
+  body.innerHTML = '';
+  girls.forEach((s, i) => body.appendChild(makeEditRow(s[0], s[1], 'girl', i)));
+  boys.forEach((s, i) => body.appendChild(makeEditRow(s[0], s[1], 'boy', i)));
+}
+
+function parseGenderLabel(v){
+  const s = String(v || '').trim().toLowerCase().replace(/\s/g, '');
+  if(!s) return null;
+  if(s.includes('女') || s === 'girl' || s === 'f' || s === 'female') return 'girl';
+  if(s.includes('男') || s === 'boy' || s === 'm' || s === 'male') return 'boy';
+  return null;
+}
+
+function genderLabel(type){ return type === 'girl' ? '女' : '男'; }
+
+function studentRowsForXlsx(girls, boys){
+  const rows = [['中文名', '英文名', '性别']];
+  girls.forEach(s => rows.push([s[0], s[1] || s[0], '女']));
+  boys.forEach(s => rows.push([s[0], s[1] || s[0], '男']));
+  return rows;
+}
+
+function downloadStudentTemplate(){
+  const rows = studentRowsForXlsx(
+    [['陈', 'Scarlett']],
+    [['范', 'Simon']]
+  );
+  downloadXlsx(buildStudentListXlsx(rows), '学生名单模板.xlsx');
+  toast('模板已下载');
+}
+
+function exportStudentsXlsx(){
+  const { girls, boys } = readStudentsFromEditForm();
+  const rows = studentRowsForXlsx(girls, boys);
+  if(rows.length <= 1){
+    toast('没有可导出的学生');
+    return;
+  }
+  const d = new Date();
+  const pad = n => String(n).padStart(2, '0');
+  const stamp = d.getFullYear() + pad(d.getMonth()+1) + pad(d.getDate()) + '_' + pad(d.getHours()) + pad(d.getMinutes());
+  downloadXlsx(buildStudentListXlsx(rows), '学生名单_' + stamp + '.xlsx');
+  toast('已导出 Excel');
+}
+
+async function importStudentsXlsx(input){
+  const file = input.files && input.files[0];
+  if(!file) return;
+  toast('正在读取文件…');
+  try{
+    let parsed;
+    const lower = file.name.toLowerCase();
+    if(lower.endsWith('.csv')){
+      parsed = parseStudentCsv(await file.text());
+    }else if(lower.endsWith('.xls') && !lower.endsWith('.xlsx')){
+      throw new Error('旧版 .xls 不支持，请另存为 .xlsx 或 .csv');
+    }else{
+      parsed = await Promise.race([
+        parseStudentXlsx(await file.arrayBuffer()),
+        new Promise((_, rej) => setTimeout(() => rej(new Error('读取超时，请另存为 CSV 后导入')), 15000))
+      ]);
+    }
+    if(!parsed.length){
+      showImportError('未找到有效学生数据。请使用「下载导入模板」，或确认性别列填「女」/「男」。');
+      return;
+    }
+    pendingImportStudents = parsed;
+    document.getElementById('importConfirmDialog').querySelector('h3').textContent = '确认导入';
+    document.getElementById('importConfirmOkBtn').textContent = '导入';
+    document.getElementById('importConfirmOkBtn').onclick = confirmImportStudents;
+    document.getElementById('importConfirmText').textContent =
+      '即将导入 ' + parsed.length + ' 名学生，将覆盖当前编辑区的内容。确定继续吗？';
+    document.getElementById('importConfirmDialog').classList.add('show');
+  }catch(err){
+    console.error(err);
+    showImportError(err.message || '请使用下载的导入模板');
+  }finally{
+    input.value = '';
+  }
+}
+
+let pendingImportStudents = null;
+
+function showImportError(msg){
+  pendingImportStudents = null;
+  document.getElementById('importConfirmDialog').querySelector('h3').textContent = '导入失败';
+  document.getElementById('importConfirmText').textContent = msg;
+  document.getElementById('importConfirmOkBtn').textContent = '知道了';
+  document.getElementById('importConfirmOkBtn').onclick = closeImportConfirm;
+  document.getElementById('importConfirmDialog').classList.add('show');
+}
+
+function closeImportConfirm(){
+  pendingImportStudents = null;
+  document.getElementById('importConfirmDialog').classList.remove('show');
+  document.getElementById('importConfirmDialog').querySelector('h3').textContent = '确认导入';
+  document.getElementById('importConfirmOkBtn').textContent = '导入';
+  document.getElementById('importConfirmOkBtn').onclick = confirmImportStudents;
+}
+
+function confirmImportStudents(){
+  const parsed = pendingImportStudents;
+  if(!parsed || !parsed.length) return;
+  closeImportConfirm();
+  const girls = [], boys = [];
+  parsed.forEach(row => {
+    (row.gender === 'girl' ? girls : boys).push([row.cn, row.en || row.cn]);
+  });
+  ensureLayoutForStudents(parsed.length);
+  loadStudentsToEditForm(girls, boys);
+  toast('已导入 ' + parsed.length + ' 名学生，请点击保存');
+}
+
+function parseStudentCsv(text){
+  const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter(l => l.trim());
+  if(!lines.length) return [];
+  const splitLine = line => {
+    const out = []; let cur = '', inQ = false;
+    for(let i = 0; i < line.length; i++){
+      const ch = line[i];
+      if(ch === '"'){ inQ = !inQ; continue; }
+      if(ch === ',' && !inQ){ out.push(cur); cur = ''; continue; }
+      cur += ch;
+    }
+    out.push(cur);
+    return out.map(s => s.trim());
+  };
+  return rowsToStudents(lines.map(splitLine));
+}
+
+function rowsToStudents(rows){
+  if(!rows.length) return [];
+  let start = 0;
+  const header = rows[0].map(v => String(v || '').trim());
+  if(header.some(h => /中文|姓名|英文|性别/.test(h))) start = 1;
+  let cnCol = 0, enCol = 1, genderCol = 2;
+  if(start === 1){
+    header.forEach((h, i) => {
+      if(/中文|姓名/.test(h) && !/英文/.test(h)) cnCol = i;
+      else if(/英文/.test(h)) enCol = i;
+      else if(/性别/.test(h)) genderCol = i;
+    });
+  }
+  const students = [];
+  for(let r = start; r < rows.length; r++){
+    const row = rows[r];
+    const cn = String(row[cnCol] || '').trim();
+    if(!cn || /^中文|姓名/.test(cn)) continue;
+    const en = String(row[enCol] || '').trim();
+    const gender = parseGenderLabel(row[genderCol]);
+    if(!gender) continue;
+    students.push({ cn, en, gender });
+  }
+  return students;
+}
+
+/* ---------- 快照 ---------- */
+function getSnapshots(){
+  try{ return JSON.parse(localStorage.getItem(LS.snapshots)) || []; }catch(_){ return []; }
+}
+
+function saveSnapshots(list){
+  localStorage.setItem(LS.snapshots, JSON.stringify(list.slice(0, 30)));
+}
+
+function promptSaveSnapshot(){
+  const label = prompt('为这次快照添加备注（可留空）：', defaultSnapLabel());
+  if(label === null) return;
+  saveSnapshot(label.trim() || defaultSnapLabel());
+}
+
+function defaultSnapLabel(){
+  const d = new Date();
+  const pad = n => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+}
+
+function saveSnapshot(label){
+  const { g, b, empty } = countStats();
+  const active = getActiveClass();
+  const snap = {
+    id: Date.now().toString(),
+    label,
+    createdAt: new Date().toISOString(),
+    state: JSON.parse(JSON.stringify(state)),
+    meta: {
+      g, b, empty, rows: ROWS, cols: COLS,
+      classId: activeClassId,
+      className: active ? active.name : null
+    }
+  };
+  const list = getSnapshots();
+  list.unshift(snap);
+  saveSnapshots(list);
+  toast('快照已保存');
+  if((location.hash || '').includes('snapshots')) renderSnapList();
+}
+
+function restoreSnapshot(id){
+  const snap = getSnapshots().find(s => s.id === id);
+  if(!snap) return;
+  if(!confirm('确定恢复到此快照？当前座位将被覆盖。')) return;
+  if(snap.meta && snap.meta.rows && snap.meta.cols){
+    ROWS = snap.meta.rows;
+    COLS = snap.meta.cols;
+    saveLayout();
+    applyLayoutCss();
+  }
+  state = JSON.parse(JSON.stringify(snap.state));
+  activateClassFromSnapshot(snap.meta);
+  syncClassRosterFromState();
+  render();
+  persistState();
+  toast('已恢复快照' + (snap.meta && snap.meta.className ? '（' + snap.meta.className + '）' : ''));
+  navigate('');
+}
+
+function deleteSnapshot(id){
+  if(!confirm('确定删除此快照？')) return;
+  saveSnapshots(getSnapshots().filter(s => s.id !== id));
+  renderSnapList();
+  toast('快照已删除');
+}
+
+function exportBackup(){
+  syncActiveClassFromForm();
+  const data = {
+    version: 2,
+    exportedAt: new Date().toISOString(),
+    snapshots: getSnapshots(),
+    students: { girls: GIRLS, boys: BOYS },
+    classes: { activeClassId: activeClassId, classes: classes },
+    state: state,
+    layout: { rows: ROWS, cols: COLS },
+    genderColors: showGenderColors
+  };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  const d = new Date();
+  const pad = n => String(n).padStart(2, '0');
+  const stamp = d.getFullYear() + pad(d.getMonth()+1) + pad(d.getDate()) + '_' + pad(d.getHours()) + pad(d.getMinutes());
+  a.href = URL.createObjectURL(blob);
+  a.download = '座位表备份_' + stamp + '.json';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+  toast('备份已导出');
+}
+
+function importBackup(input){
+  const file = input.files && input.files[0];
+  input.value = '';
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try{
+      const data = JSON.parse(reader.result);
+      if(!data || !Array.isArray(data.snapshots)){
+        toast('备份文件格式不正确');
+        return;
+      }
+      if(!confirm('导入将覆盖当前快照、学生名单和座位布局，确定继续？')) return;
+
+      saveSnapshots(data.snapshots);
+
+      if(data.classes && data.classes.classes && data.classes.classes.length){
+        classes = data.classes.classes;
+        activeClassId = data.classes.activeClassId;
+        if(!classes.some(c => c.id === activeClassId)) activeClassId = classes[0].id;
+        applyClassToGlobals(getActiveClass());
+        saveClassesData();
+      }else if(data.students && data.students.girls && data.students.boys){
+        GIRLS = data.students.girls;
+        BOYS = data.students.boys;
+        const active = getActiveClass();
+        if(active){
+          active.girls = cloneStudentList(GIRLS);
+          active.boys = cloneStudentList(BOYS);
+          saveClassesData();
+        }
+      }
+
+      if(data.layout && data.layout.rows >= 2 && data.layout.cols >= 3){
+        ROWS = data.layout.rows;
+        COLS = data.layout.cols;
+        saveLayout();
+        applyLayoutCss();
+      }
+
+      if(Array.isArray(data.state) && data.state.length === ROWS * COLS){
+        state = data.state;
+        persistState();
+      }else{
+        state = new Array(ROWS * COLS).fill(null);
+        reroll();
+      }
+
+      if(typeof data.genderColors === 'boolean'){
+        showGenderColors = data.genderColors;
+        localStorage.setItem(LS.genderColors, showGenderColors);
+        applyGenderColors();
+      }
+
+      render();
+      renderSnapList();
+      toast('备份已导入');
+    }catch(_){
+      toast('无法读取备份文件');
+    }
+  };
+  reader.readAsText(file);
+}
+
+function formatDate(iso){
+  const d = new Date(iso);
+  const pad = n => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+}
+
+function renderSnapPreview(snapState, snapCols){
+  const div = document.createElement('div');
+  div.className = 'snap-preview';
+  div.style.gridTemplateColumns = 'repeat(' + (snapCols || COLS) + ', 1fr)';
+  snapState.forEach(cell => {
+    const c = document.createElement('div');
+    if(!cell){ c.className = 'snap-cell empty'; }
+    else{ c.className = 'snap-cell ' + cell.type; }
+    div.appendChild(c);
+  });
+  return div;
+}
+
+function renderSnapList(){
+  const list = getSnapshots();
+  const el = document.getElementById('snapList');
+  if(!list.length){
+    el.innerHTML = '<li class="snap-empty">暂无快照。在座位表页面点击「保存快照」记录布局，或用「导入备份」从其他浏览器恢复数据。</li>';
+    return;
+  }
+  el.innerHTML = '';
+  list.forEach(snap => {
+    const li = document.createElement('li');
+    li.className = 'snap-item';
+    const info = document.createElement('div');
+    info.className = 'snap-info';
+    info.innerHTML =
+      '<div class="snap-label">' + escHtml(snap.label) +
+      (snap.meta.className ? '<span class="snap-class-tag">' + escHtml(snap.meta.className) + '</span>' : '') +
+      '</div>' +
+      '<div class="snap-meta">' + formatDate(snap.createdAt) +
+      ' · ' + (snap.meta.rows || '?') + ' 排 × ' + (snap.meta.cols || '?') + ' 列' +
+      ' · 女生 ' + snap.meta.g + ' / 男生 ' + snap.meta.b + ' / 空位 ' + snap.meta.empty + '</div>';
+    const actions = document.createElement('div');
+    actions.className = 'snap-actions';
+    const btnRestore = document.createElement('button');
+    btnRestore.className = 'sm primary';
+    btnRestore.textContent = '恢复';
+    btnRestore.onclick = () => restoreSnapshot(snap.id);
+    const btnDel = document.createElement('button');
+    btnDel.className = 'sm danger';
+    btnDel.textContent = '删除';
+    btnDel.onclick = () => deleteSnapshot(snap.id);
+    actions.appendChild(btnRestore);
+    actions.appendChild(btnDel);
+    li.appendChild(renderSnapPreview(snap.state, snap.meta.cols));
+    li.appendChild(info);
+    li.appendChild(actions);
+    el.appendChild(li);
+  });
+}
+
+function escHtml(s){
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+/* ---------- 布局设置 ---------- */
+function renderLayoutPage(){
+  document.getElementById('inpRows').value = ROWS;
+  document.getElementById('inpCols').value = COLS;
+  const updateCount = () => {
+    const r = Math.max(2, Math.min(12, +document.getElementById('inpRows').value || ROWS));
+    const c = Math.max(3, Math.min(14, +document.getElementById('inpCols').value || COLS));
+    const seats = r * c;
+    const people = GIRLS.length + BOYS.length;
+    document.getElementById('layoutSeatCount').textContent = seats;
+    document.getElementById('layoutStudentCount').textContent = people;
+    const warn = document.getElementById('layoutWarn');
+    if(people > seats){
+      warn.textContent = ' · 人数已超过座位，请先减少学生后再应用';
+    }else{
+      warn.textContent = '';
+    }
+  };
+  document.getElementById('inpRows').oninput = updateCount;
+  document.getElementById('inpCols').oninput = updateCount;
+  updateCount();
+}
+
+function applyLayoutSettings(opts){
+  opts = opts || {};
+  const newRows = Math.max(2, Math.min(12, +document.getElementById('inpRows').value || ROWS));
+  const newCols = Math.max(3, Math.min(14, +document.getElementById('inpCols').value || COLS));
+  const people = GIRLS.length + BOYS.length;
+  const seats = newRows * newCols;
+  if(people > seats){
+    alert('当前班级有 ' + people + ' 名学生，但新布局只有 ' + seats + ' 个座位。\n请先到「编辑学生信息」减少人数，或增大排数/列数后再应用。');
+    return false;
+  }
+  if(newRows === ROWS && newCols === COLS){
+    toast('布局未变化');
+    if(opts.next !== undefined) doNavigate(opts.next);
+    else if(!opts.stay) doNavigate('');
+    return true;
+  }
+  ROWS = newRows;
+  COLS = newCols;
+  saveLayout();
+  applyLayoutCss();
+  if(!placeStudentsInLayout(currentStudentList())) return false;
+  render();
+  persistState();
+  toast('布局已更新为 ' + ROWS + ' 排 × ' + COLS + ' 列，并已重新排座');
+  if(opts.next !== undefined) doNavigate(opts.next);
+  else if(!opts.stay) doNavigate('');
+  return true;
+}
+
+/* ---------- 生成 .xlsx ---------- */
+const crcTable = (()=>{
+  const t = new Uint32Array(256);
+  for(let n = 0; n < 256; n++){ let c = n; for(let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c>>>1) : c>>>1; t[n] = c>>>0; }
+  return t;
+})();
+function crc32(u8){
+  let c = 0xFFFFFFFF;
+  for(let i = 0; i < u8.length; i++) c = crcTable[(c ^ u8[i]) & 0xFF] ^ (c>>>8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+function buildZip(files){
+  const enc = new TextEncoder();
+  const locals = [], centrals = [];
+  let offset = 0;
+  const now = new Date();
+  const dosTime = ((now.getHours()<<11) | (now.getMinutes()<<5) | (now.getSeconds()>>1)) & 0xFFFF;
+  const dosDate = (((now.getFullYear()-1980)<<9) | ((now.getMonth()+1)<<5) | now.getDate()) & 0xFFFF;
+  for(const f of files){
+    const name = enc.encode(f.name);
+    const data = enc.encode(f.data);
+    const crc = crc32(data);
+    const lh = new Uint8Array(30 + name.length);
+    const lv = new DataView(lh.buffer);
+    lv.setUint32(0, 0x04034b50, true);
+    lv.setUint16(4, 20, true);
+    lv.setUint16(6, 0x0800, true);
+    lv.setUint16(8, 0, true);
+    lv.setUint16(10, dosTime, true);
+    lv.setUint16(12, dosDate, true);
+    lv.setUint32(14, crc, true);
+    lv.setUint32(18, data.length, true);
+    lv.setUint32(22, data.length, true);
+    lv.setUint16(26, name.length, true);
+    lv.setUint16(28, 0, true);
+    lh.set(name, 30);
+    locals.push(lh, data);
+
+    const ch = new Uint8Array(46 + name.length);
+    const cv = new DataView(ch.buffer);
+    cv.setUint32(0, 0x02014b50, true);
+    cv.setUint16(4, 20, true);
+    cv.setUint16(6, 20, true);
+    cv.setUint16(8, 0x0800, true);
+    cv.setUint16(10, 0, true);
+    cv.setUint16(12, dosTime, true);
+    cv.setUint16(14, dosDate, true);
+    cv.setUint32(16, crc, true);
+    cv.setUint32(20, data.length, true);
+    cv.setUint32(24, data.length, true);
+    cv.setUint16(28, name.length, true);
+    cv.setUint32(42, offset, true);
+    ch.set(name, 46);
+    centrals.push(ch);
+    offset += lh.length + data.length;
+  }
+  const cdStart = offset;
+  let cdSize = 0;
+  centrals.forEach(c => cdSize += c.length);
+  const eocd = new Uint8Array(22);
+  const ev = new DataView(eocd.buffer);
+  ev.setUint32(0, 0x06054b50, true);
+  ev.setUint16(8, files.length, true);
+  ev.setUint16(10, files.length, true);
+  ev.setUint32(12, cdSize, true);
+  ev.setUint32(16, cdStart, true);
+
+  const all = locals.concat(centrals, [eocd]);
+  let total = 0; all.forEach(p => total += p.length);
+  const out = new Uint8Array(total);
+  let p = 0; all.forEach(part => { out.set(part, p); p += part.length; });
+  return out;
+}
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function col(n){ return String.fromCharCode(64+n); }
+
+function downloadXlsx(zipBytes, filename){
+  const blob = new Blob([zipBytes], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+}
+
+function simpleXlsxPackage(sheetName, sheetXml, sharedStrings){
+  const sst = sharedStrings || '';
+  const hasSst = !!sharedStrings;
+  const contentTypes = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+    + '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+    + '<Default Extension="xml" ContentType="application/xml"/>'
+    + '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
+    + '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+    + '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
+    + (hasSst ? '<Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/>' : '')
+    + '</Types>';
+  const wbRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+    + '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
+    + '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
+    + (hasSst ? '<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="sharedStrings.xml"/>' : '')
+    + '</Relationships>';
+  const files = [
+    {name:'[Content_Types].xml', data:contentTypes},
+    {name:'_rels/.rels', data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'},
+    {name:'xl/workbook.xml', data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="' + esc(sheetName) + '" sheetId="1" r:id="rId1"/></sheets></workbook>'},
+    {name:'xl/_rels/workbook.xml.rels', data:wbRels},
+    {name:'xl/styles.xml', data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="\u5fae\u8f6f\u96c5\u9ed1"/></font><font><b/><sz val="11"/><name val="\u5fae\u8f6f\u96c5\u9ed1"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs></styleSheet>'},
+    {name:'xl/worksheets/sheet1.xml', data:sheetXml}
+  ];
+  if(hasSst) files.splice(5, 0, {name:'xl/sharedStrings.xml', data:sst});
+  return buildZip(files);
+}
+
+function buildStudentListXlsx(rows){
+  const strings = [];
+  const strIdx = v => {
+    const i = strings.indexOf(v);
+    if(i >= 0) return i;
+    strings.push(v);
+    return strings.length - 1;
+  };
+  let sheetRows = '';
+  rows.forEach((row, ri) => {
+    const r = ri + 1;
+    const isHeader = ri === 0;
+    let cells = '';
+    row.forEach((val, ci) => {
+      const ref = col(ci + 1) + r;
+      const idx = strIdx(String(val));
+      cells += '<c r="' + ref + '"' + (isHeader ? ' s="1"' : '') + ' t="s"><v>' + idx + '</v></c>';
+    });
+    sheetRows += '<row r="' + r + '"' + (isHeader ? ' ht="22" customHeight="1"' : '') + '>' + cells + '</row>';
+  });
+  const sharedStrings = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    + '<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="' + strings.length + '" uniqueCount="' + strings.length + '">'
+    + strings.map(s => '<si><t>' + esc(s) + '</t></si>').join('')
+    + '</sst>';
+  const sheet = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    + '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+    + '<dimension ref="A1:C' + rows.length + '"/>'
+    + '<sheetViews><sheetView workbookViewId="0"/></sheetViews>'
+    + '<sheetFormatPr defaultRowHeight="20"/>'
+    + '<cols>'
+    + '<col min="1" max="1" width="16" customWidth="1"/>'
+    + '<col min="2" max="2" width="20" customWidth="1"/>'
+    + '<col min="3" max="3" width="10" customWidth="1"/>'
+    + '</cols>'
+    + '<sheetData>' + sheetRows + '</sheetData>'
+    + '</worksheet>';
+  return simpleXlsxPackage('学生名单', sheet, sharedStrings);
+}
+
+async function inflateZipEntry(data){
+  const input = new Uint8Array(data.length);
+  input.set(data);
+  if(typeof DecompressionStream !== 'undefined'){
+    for(const fmt of ['deflate-raw', 'deflate']){
+      try{
+        const ab = await new Response(
+          new Blob([input]).stream().pipeThrough(new DecompressionStream(fmt))
+        ).arrayBuffer();
+        return new Uint8Array(ab);
+      }catch(_){}
+    }
+  }
+  throw new Error('无法解压，请在 Excel 中另存为 CSV 后导入');
+}
+
+function isNeededXlsxEntry(name){
+  return /^xl\/(worksheets\/sheet\d+\.xml|sharedStrings\.xml|_rels\/workbook\.xml\.rels)$/i.test(name);
+}
+
+async function unzipXlsx(u8){
+  const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+  let eocd = -1;
+  for(let i = u8.length - 22; i >= 0; i--){
+    if(dv.getUint32(i, true) === 0x06054b50){ eocd = i; break; }
+  }
+  if(eocd < 0) throw new Error('不是有效的 Excel 文件');
+  const cdOffset = dv.getUint32(eocd + 16, true);
+  const cdCount = dv.getUint16(eocd + 10, true);
+  const dec = new TextDecoder();
+  const files = {};
+  let pos = cdOffset;
+  for(let n = 0; n < cdCount; n++){
+    if(dv.getUint32(pos, true) !== 0x02014b50) break;
+    const compMethod = dv.getUint16(pos + 10, true);
+    const compSize = dv.getUint32(pos + 20, true);
+    const uncompSize = dv.getUint32(pos + 24, true);
+    const nameLen = dv.getUint16(pos + 28, true);
+    const extraLen = dv.getUint16(pos + 30, true);
+    const commentLen = dv.getUint16(pos + 32, true);
+    const localOffset = dv.getUint32(pos + 42, true);
+    const name = dec.decode(u8.subarray(pos + 46, pos + 46 + nameLen)).replace(/\\/g, '/');
+    pos += 46 + nameLen + extraLen + commentLen;
+    if(!isNeededXlsxEntry(name)) continue;
+    const lh = localOffset;
+    const nameLenLocal = dv.getUint16(lh + 26, true);
+    const extraLenLocal = dv.getUint16(lh + 28, true);
+    const dataOffset = lh + 30 + nameLenLocal + extraLenLocal;
+    const size = compMethod === 0 ? uncompSize : compSize;
+    let data = u8.subarray(dataOffset, dataOffset + size);
+    if(compMethod === 8) data = await inflateZipEntry(data);
+    else if(compMethod !== 0) continue;
+    files[name] = data;
+  }
+  return files;
+}
+
+function decodeXmlText(s){
+  return String(s || '')
+    .replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&').replace(/&quot;/g, '"')
+    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(+n))
+    .trim();
+}
+
+function parseSharedStringsRegex(xml){
+  const list = [];
+  const items = xml.match(/<si[\s\S]*?<\/si>/g) || [];
+  items.forEach(si => {
+    const parts = si.match(/<t[^>]*>([\s\S]*?)<\/t>/g) || [];
+    list.push(parts.map(t => decodeXmlText(t.replace(/<\/?t[^>]*>/g, ''))).join(''));
+  });
+  return list;
+}
+
+function parseSheetRegex(xml, shared){
+  const table = [];
+  const rows = xml.match(/<row[\s\S]*?<\/row>/g) || [];
+  rows.forEach(rowXml => {
+    const rowMatch = rowXml.match(/\br="(\d+)"/);
+    const rowNum = rowMatch ? parseInt(rowMatch[1], 10) - 1 : table.length;
+    while(table.length <= rowNum) table.push([]);
+    const cells = rowXml.match(/<c[\s\S]*?(?:\/>|<\/c>)/g) || [];
+    let lastCol = -1;
+    cells.forEach(cellXml => {
+      const refMatch = cellXml.match(/\br="([A-Z]+\d+)"/);
+      let col;
+      if(refMatch) col = colLettersToIndex(refMatch[1].replace(/\d+$/, ''));
+      else col = lastCol + 1;
+      lastCol = col;
+      table[rowNum][col] = getCellValueRegex(cellXml, shared);
+    });
+  });
+  return table;
+}
+
+function getCellValueRegex(cellXml, shared){
+  const tMatch = cellXml.match(/\bt="([^"]+)"/);
+  const type = tMatch ? tMatch[1] : '';
+  if(type === 'inlineStr'){
+    const parts = cellXml.match(/<t[^>]*>([\s\S]*?)<\/t>/g) || [];
+    return parts.map(t => decodeXmlText(t.replace(/<\/?t[^>]*>/g, ''))).join('');
+  }
+  const vMatch = cellXml.match(/<v[^>]*>([\s\S]*?)<\/v>/);
+  const raw = vMatch ? decodeXmlText(vMatch[1]) : '';
+  if(type === 's') return shared[parseInt(raw, 10)] || '';
+  return raw;
+}
+
+function xlTag(doc, tag){
+  const out = [];
+  const all = doc.getElementsByTagName('*');
+  for(let i = 0; i < all.length; i++){
+    if(all[i].localName === tag) out.push(all[i]);
+  }
+  return out;
+}
+
+function xlChild(el, tag){
+  for(let i = 0; i < el.childNodes.length; i++){
+    const n = el.childNodes[i];
+    if(n.nodeType === 1 && n.localName === tag) return n;
+  }
+  return null;
+}
+
+function parseXmlDoc(xmlStr){
+  const clean = xmlStr.replace(/<\?xml[^?]*\?>/i, '').replace(/\sxmlns(:\w+)?="[^"]*"/g, '');
+  return new DOMParser().parseFromString(clean, 'application/xml');
+}
+
+function xlText(el){
+  if(!el) return '';
+  let s = '';
+  const ts = xlTag(el, 't');
+  for(let i = 0; i < ts.length; i++) s += ts[i].textContent || '';
+  return s.trim();
+}
+
+function parseSharedStringsDom(doc){
+  const list = [];
+  const items = xlTag(doc, 'si');
+  for(let i = 0; i < items.length; i++){
+    list.push(xlText(items[i]));
+  }
+  return list;
+}
+
+function findFirstSheetPath(files){
+  const dec = new TextDecoder();
+  const relsXml = files['xl/_rels/workbook.xml.rels'];
+  if(relsXml){
+    const rels = parseXmlDoc(dec.decode(relsXml));
+    const relNodes = xlTag(rels, 'Relationship');
+    for(let i = 0; i < relNodes.length; i++){
+      const type = relNodes[i].getAttribute('Type') || '';
+      if(type.indexOf('worksheet') >= 0){
+        const target = relNodes[i].getAttribute('Target') || '';
+        return ('xl/' + target.replace(/^\/?xl\//, '')).replace(/\\/g, '/');
+      }
+    }
+  }
+  if(files['xl/worksheets/sheet1.xml']) return 'xl/worksheets/sheet1.xml';
+  const key = Object.keys(files).find(k => /worksheets\/sheet\d+\.xml$/i.test(k));
+  return key || 'xl/worksheets/sheet1.xml';
+}
+
+function getCellValue(cell, shared){
+  const t = cell.getAttribute('t');
+  if(t === 'inlineStr'){
+    const is = xlChild(cell, 'is');
+    return xlText(is || cell);
+  }
+  const vEl = xlChild(cell, 'v');
+  if(!vEl) return '';
+  const raw = (vEl.textContent || '').trim();
+  if(t === 's') return shared[parseInt(raw, 10)] || '';
+  if(t === 'str') return raw;
+  return raw;
+}
+
+function parseSheetTable(sheetDoc, shared){
+  const table = [];
+  const rowNodes = xlTag(sheetDoc, 'row');
+  for(let ri = 0; ri < rowNodes.length; ri++){
+    const row = rowNodes[ri];
+    const rowNum = parseInt(row.getAttribute('r') || String(ri + 1), 10) - 1;
+    while(table.length <= rowNum) table.push([]);
+    const cells = xlTag(row, 'c');
+    let lastCol = -1;
+    for(let ci = 0; ci < cells.length; ci++){
+      const cell = cells[ci];
+      const ref = cell.getAttribute('r') || '';
+      let col;
+      const m = ref.match(/^([A-Z]+)(\d+)$/);
+      if(m) col = colLettersToIndex(m[1]);
+      else col = lastCol + 1;
+      lastCol = col;
+      table[rowNum][col] = getCellValue(cell, shared);
+    }
+  }
+  return table;
+}
+
+function tableToStudentRows(table){
+  if(!table.length) return [];
+  const rows = table.map(r => (r || []).map(v => String(v == null ? '' : v)));
+  return rowsToStudents(rows);
+}
+
+function colLettersToIndex(letters){
+  let n = 0;
+  for(let i = 0; i < letters.length; i++) n = n * 26 + (letters.charCodeAt(i) - 64);
+  return n - 1;
+}
+
+function parseStudentXlsx(buffer){
+  return unzipXlsx(new Uint8Array(buffer)).then(files => {
+    const dec = new TextDecoder();
+    const sheetPath = findFirstSheetPath(files);
+    const sheetFile = files[sheetPath];
+    if(!sheetFile) throw new Error('找不到工作表');
+    const sheetXml = dec.decode(sheetFile);
+    const shared = files['xl/sharedStrings.xml']
+      ? parseSharedStringsRegex(dec.decode(files['xl/sharedStrings.xml']))
+      : [];
+    let table = parseSheetRegex(sheetXml, shared);
+    if(!table.length){
+      const sheetDoc = parseXmlDoc(sheetXml);
+      table = parseSheetTable(sheetDoc, shared);
+    }
+    const students = tableToStudentRows(table);
+    if(students.length) return students;
+    throw new Error('未识别到学生行，请确认有三列：中文名、英文名、性别（女/男）');
+  });
+}
+
+function exportXlsx(){
+  let rows = [];
+  let r1 = '<row r="1" ht="34" customHeight="1"><c r="A1" s="1" t="inlineStr"><is><t>讲  台</t></is></c>';
+  for(let c = 2; c <= COLS; c++) r1 += '<c r="' + col(c) + '1" s="1"/>';
+  r1 += '</row>';
+  rows.push(r1);
+
+  let g = 0, b = 0, empty = 0;
+  for(let r = 0; r < ROWS; r++){
+    let s = '<row r="' + (r+2) + '" ht="46" customHeight="1">';
+    for(let c = 0; c < COLS; c++){
+      const cell = state[r*COLS+c], ref = col(c+1) + (r+2);
+      if(!cell){ empty++; s += '<c r="' + ref + '" s="4" t="inlineStr"><is><t>空位</t></is></c>'; }
+      else{
+        cell.type === 'girl' ? g++ : b++;
+        s += '<c r="' + ref + '" s="' + (cell.type==='girl'?2:3) + '" t="inlineStr"><is><t xml:space="preserve">'
+           + esc(cell.s[0]) + '\n' + esc(cell.s[1]) + '</t></is></c>';
+      }
+    }
+    rows.push(s + '</row>');
+  }
+  const lr = ROWS + 2;
+  rows.push('<row r="' + lr + '" ht="24" customHeight="1">'
+    + '<c r="A' + lr + '" s="5" t="inlineStr"><is><t>女生 ' + g + ' 人</t></is></c>'
+    + '<c r="C' + lr + '" s="5" t="inlineStr"><is><t>男生 ' + b + ' 人</t></is></c>'
+    + '<c r="E' + lr + '" s="5" t="inlineStr"><is><t>空位 ' + empty + ' 个</t></is></c>'
+    + '</row>');
+
+  const sheet = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    + '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+    + '<dimension ref="A1:' + col(COLS) + lr + '"/>'
+    + '<sheetViews><sheetView showGridLines="0" workbookViewId="0"/></sheetViews>'
+    + '<sheetFormatPr defaultRowHeight="20"/>'
+    + '<cols><col min="1" max="' + COLS + '" width="15" customWidth="1"/></cols>'
+    + '<sheetData>' + rows.join('') + '</sheetData>'
+    + '<mergeCells count="1"><mergeCell ref="A1:' + col(COLS) + '1"/></mergeCells>'
+    + '</worksheet>';
+
+  const styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    + '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+    + '<fonts count="3">'
+    + '<font><sz val="11"/><name val="\u5fae\u8f6f\u96c5\u9ed1"/></font>'
+    + '<font><b/><sz val="14"/><color rgb="FFFFFFFF"/><name val="\u5fae\u8f6f\u96c5\u9ed1"/></font>'
+    + '<font><sz val="10"/><color rgb="FF9099A3"/><name val="\u5fae\u8f6f\u96c5\u9ed1"/></font>'
+    + '</fonts>'
+    + '<fills count="5">'
+    + '<fill><patternFill patternType="none"/></fill>'
+    + '<fill><patternFill patternType="gray125"/></fill>'
+    + '<fill><patternFill patternType="solid"><fgColor rgb="FFFFF1F5"/><bgColor indexed="64"/></patternFill></fill>'
+    + '<fill><patternFill patternType="solid"><fgColor rgb="FFEEF4FF"/><bgColor indexed="64"/></patternFill></fill>'
+    + '<fill><patternFill patternType="solid"><fgColor rgb="FF3D4552"/><bgColor indexed="64"/></patternFill></fill>'
+    + '</fills>'
+    + '<borders count="3">'
+    + '<border><left/><right/><top/><bottom/><diagonal/></border>'
+    + '<border><left style="thin"><color rgb="FFC3CBD6"/></left><right style="thin"><color rgb="FFC3CBD6"/></right><top style="thin"><color rgb="FFC3CBD6"/></top><bottom style="thin"><color rgb="FFC3CBD6"/></bottom><diagonal/></border>'
+    + '<border><left style="dashed"><color rgb="FFC8CDD4"/></left><right style="dashed"><color rgb="FFC8CDD4"/></right><top style="dashed"><color rgb="FFC8CDD4"/></top><bottom style="dashed"><color rgb="FFC8CDD4"/></bottom><diagonal/></border>'
+    + '</borders>'
+    + '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
+    + '<cellXfs count="6">'
+    + '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
+    + '<xf numFmtId="0" fontId="1" fillId="4" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'
+    + '<xf numFmtId="0" fontId="0" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>'
+    + '<xf numFmtId="0" fontId="0" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>'
+    + '<xf numFmtId="0" fontId="2" fillId="0" borderId="2" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'
+    + '<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>'
+    + '</cellXfs>'
+    + '</styleSheet>';
+
+  const contentTypes = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+    + '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+    + '<Default Extension="xml" ContentType="application/xml"/>'
+    + '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
+    + '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+    + '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
+    + '</Types>';
+
+  const rootRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+    + '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>'
+    + '</Relationships>';
+
+  const workbook = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    + '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
+    + ' xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+    + '<sheets><sheet name="\u5ea7\u4f4d\u8868" sheetId="1" r:id="rId1"/></sheets></workbook>';
+
+  const wbRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+    + '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
+    + '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
+    + '</Relationships>';
+
+  const zip = buildZip([
+    {name:'[Content_Types].xml', data:contentTypes},
+    {name:'_rels/.rels', data:rootRels},
+    {name:'xl/workbook.xml', data:workbook},
+    {name:'xl/_rels/workbook.xml.rels', data:wbRels},
+    {name:'xl/styles.xml', data:styles},
+    {name:'xl/worksheets/sheet1.xml', data:sheet}
+  ]);
+
+  const d = new Date();
+  const pad = n => String(n).padStart(2,'0');
+  const stamp = d.getFullYear() + pad(d.getMonth()+1) + pad(d.getDate()) + '_' + pad(d.getHours()) + pad(d.getMinutes());
+  downloadXlsx(zip, '\u5ea7\u4f4d\u8868_' + stamp + '.xlsx');
+}
+
+/* ---------- 初始化 ---------- */
+loadLayout();
+loadStudents();
+loadGenderColors();
+loadTeacherView();
+const saved = loadState();
+if(saved){ state = saved; render(); }
+else reroll();
+route();
+</script>
+</body>
+</html>
